@@ -1,1 +1,1 @@
-Welcome to the TCGAData wiki!
+Welcome to the wiki!
