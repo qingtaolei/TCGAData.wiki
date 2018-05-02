@@ -1,4 +1,4 @@
-# Process the birdseed format data of SNP 6.0 which have beed downloaded from TCGA Breast Cancer Project
+# Process the birdseed format data of SNP Array 6.0 downloaded from TCGA Breast Cancer Project
 Working directory: /sgi/TCGAArray6SNP
 
 ## Covert TCGA Birdseed to VCF
@@ -28,7 +28,7 @@ nam=${line%%.birdseed.data.txt}
 sh /home/tao/taoqing/softwares/birdseed2vcf/conBird2Vcf.sh $nam ${nam}.SNP6
 
 
-## Merge TCGA vcf files
+## Merge all normal and tumor TCGA VCF files
 
 April 5, 2018
 
@@ -47,15 +47,23 @@ vcftools --vcf merge_tcga_brca_2663_snp.vcf
 convert to plink
 vcftools --vcf merge_tcga_brca_2663_snp.vcf --plink --chr chr21 --out merge_tcga_brca_2663_snp_plink_chr21
 
-Integrate HapMap Data
-plink1.9 --bfile hapmap_r23a --make-bed --out hapmap_r23a_QT
-Covert to ped
-plink1.9 --bfile  hapmap_r23a_QT --chr chr21 --recode tab  --out  hapmap_r23a_QT_chr21
+## Forensic Sample Origin Analysis
+vcftools  --gzvcf  merge_tcga_brca_2663_snp.vcf.gz --snps forensicLocus.txt --plink-tped --out merge_tcga_brca_132forensicLocus
+
+Using GeneralTest.R to check the consistency of these forensic SNPs in tumor and normal samples.
 
 
-## Merge hapmap and TCGA 21
+## Process Normal Sample 
+Extract only normal sample
+
+Vcftoos --gzvcf  merge_tcga_brca_2663_snp.vcf.gz --keep normalsamplename.txt  --recode --recode-INFO-all --out merge_tcga_brca_2663_snp_normal 
 
 
+## Basic statistic for normal samples
+
+plink1.9 --gzvcf  merge_tcga_brca_2663_snp_normal.recode.vcf.gz --freqx --missing --hardy --mendel --het  --ibc --check-sex --impute-sex --out normal_sample_summary 
+
+plink1.9 --vcf  merge_tcga_brca_2663_snp_normal.recode.vcf.gz --freqx --freq --missing --hardy --mendel --het  gz --ibc --check-sex --out normal_sample_summary --double-id
 
 ## Population Clustering Analysis
 
@@ -69,62 +77,28 @@ Should consider several criteria
 vcftools  --gzvcf  merge_tcga_brca_2663_snp_normal.recode.vcf.gz --maf 0.05 --not-chr  chrY --not-chr  chrX --exclude   HEW_failed_snps.txt  —snp hapmap_rs.txt --plink  --out merge_tcga_brca_2663_snp_normal_maf0.05_HEW_autosome
 vcftools  --gzvcf  merge_tcga_brca_2663_snp_normal.recode.vcf.gz --maf 0.05 --not-chr  chrY --not-chr  chrX --exclude   HEW_failed_snps.txt --snps hapmap_rs.txt --plink  --out merge_tcga_brca_2663_snp_normal_maf0.05_HEW_autosome_hapmapSNP
 
-plink1.9  --file merge_tcga_brca_2663_snp_normal_maf0.05_HEW_autosome_hapmapSNP --pca --out merge_tcga_brca_2663_snp_normal_maf0.05_HEW_autosome_hapmapSNP
+## Merge HapMap3 and TCGA
+Try to merge two file first, it will give an error report, and generate an .missnp file, then using --exclude to remove those SNPs.
+plink1.9  --bfile /home/tao/taoqing/references/hapmap3/hapmap3_r1_b37_fwd_consensus.qc.poly.recode --merge merge_tcga_brca_2663_snp_normal_maf0.05_HEW_autosome --make-bed --out merge_hapmap3
+
+Follow HapMapTCGAMerge.txt to extract the shared SNPs between HapMap and TCGA, then merge them with plink merge model1 (defult model)
+plink1.9 --bfile hapmap3_r1_b37_fwd_consensus.qc.poly.recode.rmunmatch  --extract tcga_hapmap_overlaped_snps.txt --make-bed --out hapmap3_r1_b37_fwd_consensus.qc.poly.recode.rmunmatch_tcgashared_snps
+
+plink1.9 --bfile merge_tcga_brca_2663_snp_normal_maf0.05_HEW_autosome.rmunmatch  --extract tcga_hapmap_overlaped_snps.txt --make-bed --out merge_tcga_brca_2663_snp_normal_maf0.05_HEW_autosome.rmunmatch_hapmapshared_snps
+
+plink1.9 --bfile hapmap3_r1_b37_fwd_consensus.qc.poly.recode.rmunmatch_tcgashared_snps --bmerge merge_tcga_brca_2663_snp_normal_maf0.05_HEW_autosome.rmunmatch_hapmapshared_snps  --make-bed --out merge_hapmap3_TCGA_model1
 
 
 ### PCA
+plink1.9  --bfile merge_hapmap3_TCGA_model1 --pca --out merge_hapmap3_TCGA_model1
 
 
 ### HCA
-plink1.9  --vcf  merge_tcga_brca_2663_snp.vcf.gz --cluster --out merge_tcga_brca_2663_snp_cluster —double-id
+plink1.9  --bfile merge_hapmap3_TCGA_model1 --cluster --out merge_hapmap3_TCGA_model1
 
 
 
-#2018, April 25
-***
-
-plink1.9  --bfile /home/tao/taoqing/references/hapmap3/hapmap3_r1_b37_fwd_consensus.qc.poly.recode --pca --out Only_hapmap3_hg19
-
-#2018, April 26
-***
-
-plink1.9  --bfile /home/tao/taoqing/references/hapmap3/hapmap3_r1_b37_fwd_consensus.qc.poly.recode --merge merge_tcga_brca_2663_snp_normal_maf0.05_HEW_autosome --make-bed --out merge_hapmap3
-
-plink1.9 --bfile hapmap3_r1_b37_fwd_consensus.qc.poly.recode.rmunmatch --bmerge merge_tcga_brca_2663_snp_normal_maf0.05_HEW_autosome.rmunmatch --merge-mode 3 --make-bed --out merge_hapmap3_TCGA_model3 &
-
-
-
-## Forensic Sample Origin Analysis
-vcftools  --gzvcf  merge_tcga_brca_2663_snp.vcf.gz --snps forensicLocus.txt --plink-tped --out merge_tcga_brca_132forensicLocus
-
-vcftools  --vcf  merge_tcga_brca_2663_snp.vcf.gz --snps forensicLocus.txt --plink-tped --out merge_tcga_brca_132forensicLocus
-
-
-## Process Normal Sample 
-Pick out normal sample
-plink1.9  --file  merge_tcga_brca_2663_snp.vcf.gz --keep normalsamplename.txt --recode tab --out merge_tcga_brca_2663_snp_normal
-
-
-Vcftoos --gzvcf  merge_tcga_brca_2663_snp.vcf.gz --keep normalsamplename.txt  --recode --recode-INFO-all --out merge_tcga_brca_2663_snp_normal 
-
-
-vcftools  --vcf   merge_tcga_brca_2663_snp_normal.recode.vcf.bak --plink --out merge_tcga_brca_normal
-
-
-plink1.9  --file  merge_tcga_brca_normal --pca --out merge_tcga_brca_2663_snp_normal_clust
-
-## Basic statistic for normal samples
-
-plink1.9 --gzvcf  merge_tcga_brca_2663_snp_normal.recode.vcf.gz --freqx --missing --hardy --mendel --het  --ibc --check-sex --impute-sex --out normal_sample_summary 
-
-plink1.9 --vcf  merge_tcga_brca_2663_snp_normal.recode.vcf.gz --freqx --freq --missing --hardy --mendel --het  gz --ibc --check-sex --out normal_sample_summary --double-id
-plink1.9 --bfile hapmap_r23a_QT --merge merge_tcga_brca_normal --merge-mode 5 --out merge_tcga_hapmap
-
-plink1.9 --file merge_tcga_hapmap --freq  --out hapmap_summary
-
-
-
-Process the tangent format CNV data of SNP 6.0 which have beed downloaded from TCGA Breast Cancer Project
+# Process the tangent format CNV data of SNP 6.0 downloaded from TCGA Breast Cancer Project
 
 ## Data Annotation
 
