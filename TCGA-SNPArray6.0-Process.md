@@ -28,10 +28,11 @@ nam=${line%%.birdseed.data.txt}
 sh /home/tao/taoqing/softwares/birdseed2vcf/conBird2Vcf.sh $nam ${nam}.SNP6
 
 
-
 ## Merge TCGA vcf files
 
 April 5, 2018
+
+***
 Using vcftools to merge all the 2263 vcf files together.
 
 nam=${line%%.birdseed.data.txt} 
@@ -53,24 +54,12 @@ plink1.9 --bfile  hapmap_r23a_QT --chr chr21 --recode tab  --out  hapmap_r23a_QT
 
 
 ## Merge hapmap and TCGA 21
-plink1.9 --merge-list merge_hapmap_tcga_chr21.txt --merge-equal-pos --merge-mode 3 --recode tab --out hapmap_tcga_chr21_model3
 
 
-hapmap_r23a_QT_chr21.ped hapmap_r23a_QT_chr21.map
-merge_tcga_brca_2663_snp_plink_chr21.ped merge_tcga_brca_2663_snp_plink_chr21.map
 
 ## Population Clustering Analysis
 
-PCA
-plink1.9  --file hapmap_tcga_chr21 --pca --out hapmap_tcga_chr21_pca
-
-plink1.9  --file  merge_tcga_brca_2663_snp.vcf.gz --pca --out merge_tcga_brca_2663_snp
-
-plink1.9  --file merge_tcga_brca_2663_snp_normal_maf0.05_HEW_autosome --pca --out merge_tcga_brca_2663_snp_normal_maf0.05_HEW_autosome
-
-HCA
-plink1.9  --vcf  merge_tcga_brca_2663_snp.vcf.gz --cluster --out merge_tcga_brca_2663_snp_cluster —double-id
-
+### Data filtering criteria
 Should consider several criteria
 1). Should only use autosome SNP
 2). maf>5%
@@ -78,28 +67,35 @@ Should consider several criteria
 4). Missing rate < 10%
 
 vcftools  --gzvcf  merge_tcga_brca_2663_snp_normal.recode.vcf.gz --maf 0.05 --not-chr  chrY --not-chr  chrX --exclude   HEW_failed_snps.txt  —snp hapmap_rs.txt --plink  --out merge_tcga_brca_2663_snp_normal_maf0.05_HEW_autosome
-
-
-## hapmap SNPs for PCA
 vcftools  --gzvcf  merge_tcga_brca_2663_snp_normal.recode.vcf.gz --maf 0.05 --not-chr  chrY --not-chr  chrX --exclude   HEW_failed_snps.txt --snps hapmap_rs.txt --plink  --out merge_tcga_brca_2663_snp_normal_maf0.05_HEW_autosome_hapmapSNP
 
 plink1.9  --file merge_tcga_brca_2663_snp_normal_maf0.05_HEW_autosome_hapmapSNP --pca --out merge_tcga_brca_2663_snp_normal_maf0.05_HEW_autosome_hapmapSNP
 
+
+### PCA
+
+
+### HCA
+plink1.9  --vcf  merge_tcga_brca_2663_snp.vcf.gz --cluster --out merge_tcga_brca_2663_snp_cluster —double-id
+
+
+
 #2018, April 25
+***
+
 plink1.9  --bfile /home/tao/taoqing/references/hapmap3/hapmap3_r1_b37_fwd_consensus.qc.poly.recode --pca --out Only_hapmap3_hg19
 
 #2018, April 26
+***
+
 plink1.9  --bfile /home/tao/taoqing/references/hapmap3/hapmap3_r1_b37_fwd_consensus.qc.poly.recode --merge merge_tcga_brca_2663_snp_normal_maf0.05_HEW_autosome --make-bed --out merge_hapmap3
 
 plink1.9 --bfile hapmap3_r1_b37_fwd_consensus.qc.poly.recode.rmunmatch --bmerge merge_tcga_brca_2663_snp_normal_maf0.05_HEW_autosome.rmunmatch --merge-mode 3 --make-bed --out merge_hapmap3_TCGA_model3 &
 
 
-plink --bfile source2 --flip merged.missnp --make-bed --out source2_trial
-
 
 ## Forensic Sample Origin Analysis
 vcftools  --gzvcf  merge_tcga_brca_2663_snp.vcf.gz --snps forensicLocus.txt --plink-tped --out merge_tcga_brca_132forensicLocus
-
 
 vcftools  --vcf  merge_tcga_brca_2663_snp.vcf.gz --snps forensicLocus.txt --plink-tped --out merge_tcga_brca_132forensicLocus
 
